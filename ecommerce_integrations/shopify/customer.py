@@ -26,7 +26,7 @@ class ShopifyCustomer(EcommerceCustomer):
 			customer_name = customer.get("email")
 
 		customer_group = self.setting.customer_group
-		super().sync_customer(customer_name, customer_group)
+		super().sync_customer(customer_name, customer_group, custom_customer_id=str(self.customer_id))
 
 		billing_address = customer.get("billing_address", {}) or customer.get("default_address")
 		shipping_address = customer.get("shipping_address", {})
