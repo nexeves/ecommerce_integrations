@@ -123,7 +123,7 @@ class ShopifyProduct:
 		item_dict = {
 			"variant_of": variant_of,
 			"is_stock_item": 1,
-			"item_code": cstr(product_dict.get("item_code")) or cstr(product_dict.get("id")),
+			"item_code": cstr(product_dict.get("item_code")) or cstr(product_dict.get("sku")) or cstr(_get_sku(product_dict)) or cstr(product_dict.get("id")),
 			"item_name": product_dict.get("title", "").strip(),
 			"description": product_dict.get("body_html") or product_dict.get("title"),
 			"item_group": self._get_item_group(product_dict.get("product_type")),
@@ -165,7 +165,7 @@ class ShopifyProduct:
 				shopify_item_variant = {
 					"id": product_dict.get("id"),
 					"variant_id": variant.get("id"),
-					"item_code": variant.get("id"),
+					"item_code": variant.get("sku") or variant.get("id"),
 					"title": product_dict.get("title", "").strip() + "-" + variant.get("title"),
 					"product_type": product_dict.get("product_type"),
 					"sku": variant.get("sku"),
@@ -276,10 +276,18 @@ def _match_sku_and_link_item(item_dict, product_id, variant_id, variant_of=None,
 	Returns true if matched and linked.
 	"""
 	sku = item_dict["sku"]
-	if not sku or variant_of or has_variant:
+	item_code = item_dict.get("item_code")
+
+	if has_variant:
 		return False
 
-	item_name = frappe.db.get_value("Item", {"item_code": sku})
+	# Try to find existing item by SKU or item_code
+	item_name = None
+	if sku:
+		item_name = frappe.db.get_value("Item", {"item_code": sku})
+	if not item_name and item_code:
+		item_name = frappe.db.get_value("Item", {"item_code": item_code})
+
 	if item_name:
 		try:
 			ecommerce_item = frappe.get_doc(
@@ -290,6 +298,7 @@ def _match_sku_and_link_item(item_dict, product_id, variant_id, variant_of=None,
 					"integration_item_code": product_id,
 					"has_variants": 0,
 					"variant_id": cstr(variant_id),
+					"variant_of": cstr(variant_of),
 					"sku": sku,
 				}
 			)
